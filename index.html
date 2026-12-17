@@ -110,6 +110,17 @@ main{padding:22px calc(22px + env(safe-area-inset-right)) calc(40px + env(safe-a
 #viewer .vb .btn{background:#ffffff1a}
 #viewer .vc{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:20px;display:flex;flex-direction:column;align-items:center;gap:16px}
 #viewer .vc canvas,#viewer .vc img{max-width:min(100%,1000px);height:auto;background:#fff;box-shadow:0 3px 14px #0002}
+.vlist{width:min(100%,820px);display:flex;flex-direction:column;gap:14px}
+.vsearch{width:100%;font:inherit;font-size:17px;padding:12px 16px;border:2px solid var(--g2);border-radius:12px;outline:none;background:#fff}
+.vcard{background:#fff;border-radius:16px;padding:20px;box-shadow:0 3px 14px #0001;display:grid;grid-template-columns:72px minmax(0,1fr);gap:2px 18px;-webkit-user-select:text;user-select:text}
+.av{width:72px;height:72px;border-radius:50%;background:var(--g7);color:#fff;display:grid;place-items:center;font-weight:800;font-size:26px;overflow:hidden;grid-row:span 2}
+.av img{width:100%;height:100%;object-fit:cover}
+.vn{font-size:24px;font-weight:800;line-height:1.15;align-self:end;overflow-wrap:anywhere}
+.vo{color:var(--mute)}
+.vf{grid-column:1/-1;display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 14px;margin:14px 0 0;border-top:1.5px solid var(--line);padding-top:14px}
+.vf dt{color:var(--mute);font-size:14px;padding-top:2px}
+.vf dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+.vf a{color:var(--g7);font-weight:700;text-decoration:none}
 .note{width:min(100%,900px);flex:1;display:flex;flex-direction:column;gap:12px;background:#fff;border-radius:14px;padding:22px;box-shadow:0 3px 14px #0001}
 .note input{font:inherit;font-size:26px;font-weight:800;border:0;outline:none;color:var(--g9)}
 .note textarea{flex:1;min-height:60vh;font:inherit;font-size:18px;line-height:1.6;border:0;outline:none;resize:none;background:repeating-linear-gradient(transparent 0 28px,#e7f0ea 28px 29px);background-attachment:local}
@@ -138,6 +149,9 @@ main{padding:22px calc(22px + env(safe-area-inset-right)) calc(40px + env(safe-a
  #print img:last-child{break-after:auto}
  #print h1{font-size:22pt;margin:0 0 10pt}
  #print .pn{white-space:pre-wrap;font-size:12pt;line-height:1.5}
+ #print .vlist{width:100%;gap:8pt}
+ #print .vcard{break-inside:avoid;box-shadow:none;border:1px solid #bbb;padding:10pt}
+ #print .vf a{color:#000}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -185,6 +199,7 @@ const P={
  img:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
  cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
  save:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>'
 };
 const ic=n=>`<svg class="i" viewBox="0 0 24 24">${P[n]}</svg>`;
@@ -302,7 +317,7 @@ function renderDossier(){
  $('#nc').onclick=$('#nc2').onclick=()=>create('classeur',d.id);
  bindCards('.spine',c=>go([d.id,c.id]));
 }
-const DT={pdf:['pdf','PDF'],scan:['scan','Scan'],image:['img','Image'],note:['note','Note'],file:['file','Fichier']};
+const DT={pdf:['pdf','PDF'],scan:['scan','Scan'],image:['img','Image'],note:['note','Note'],vcard:['user','Contact'],file:['file','Fichier']};
 function renderBinder(){
  const c=byId(path[1]);if(!c)return go([path[0]]);
  const ts=kids(c.id,'inter');
@@ -334,7 +349,7 @@ function renderBinder(){
   loadThumbs();
  }
 }
-function docCard(d){const [ico,lab]=DT[d.docType]||DT.file;
+function docCard(d){const [ico,lab]=DT[isV(d)?'vcard':d.docType]||DT.file;
  return`<div class="doc" data-id="${d.id}"><span class="badge">${lab}</span><div class="th" data-th="${d.docType==='image'?d.id:''}">${ic(ico)}</div>
  <div class="meta"><div class="nm">${esc(d.name)}</div><div class="sm">${fmtDate(d.created)}${d.size?' · '+fmtSize(d.size):''}</div></div>
  <div class="acts"><button data-a="open">${ic('open')}Ouvrir</button><button data-a="print">${ic('print')}Imprimer</button><button data-a="more" aria-label="Options" style="flex:none;width:48px">${ic('dots')}</button></div></div>`}
@@ -349,7 +364,7 @@ function docMenu(btn,it){menu(btn,[
 $('#fAttach').onchange=async e=>{
  const files=[...e.target.files];e.target.value='';if(!files.length)return;
  for(const f of files){
-  const docType=f.type==='application/pdf'||/\.pdf$/i.test(f.name)?'pdf':f.type.startsWith('image/')?'image':'file';
+  const docType=f.type==='application/pdf'||/\.pdf$/i.test(f.name)?'pdf':f.type.startsWith('image/')?'image':/\.vcf$/i.test(f.name)||/vcard/i.test(f.type)?'vcard':'file';
   const it={id:uid(),kind:'doc',parent:path[2],docType,name:f.name.replace(/\.[^.]+$/,''),fileName:f.name,mime:f.type||'application/octet-stream',size:f.size,created:Date.now()};
   await putBlob(it.id,f.slice(0,f.size,it.mime));await putItem(it);
  }
@@ -363,6 +378,80 @@ async function pdfRender(blob,scale,onPage){
  const pdf=await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;
  for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const vp=pg.getViewport({scale});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
   await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;await onPage(c,p,pdf.numPages)}
+}
+
+/* ---------- contacts (.vcf) ---------- */
+const isV=it=>it.docType==='vcard'||/\.vcf$/i.test(it.fileName||'')||/vcard/i.test(it.mime||'');
+function qpDecode(s,cs){
+ const by=[];for(let i=0;i<s.length;i++){const h=s.substr(i+1,2);if(s[i]==='='&&/^[0-9A-F]{2}$/i.test(h)){by.push(parseInt(h,16));i+=2}else by.push(s.charCodeAt(i)&255)}
+ try{return new TextDecoder(cs||'utf-8').decode(new Uint8Array(by))}catch(e){return new TextDecoder().decode(new Uint8Array(by))}
+}
+const unesc=v=>v.replace(/\\n/gi,'\n').replace(/\\([,;:\\])/g,'$1');
+const splitSemi=v=>v.replace(/\\;/g,'\u0000').split(';').map(x=>unesc(x.replace(/\u0000/g,';')).trim());
+function parseVcf(text){
+ const raw=text.replace(/\r\n?/g,'\n').split('\n'),lines=[];
+ for(let i=0;i<raw.length;i++){let l=raw[i];
+  if(/^[ \t]/.test(l)&&lines.length){lines[lines.length-1]+=l.slice(1);continue}
+  while(/QUOTED-PRINTABLE/i.test(l.split(':')[0])&&l.endsWith('=')&&i+1<raw.length)l=l.slice(0,-1)+raw[++i];
+  lines.push(l)}
+ const out=[];let c=null;
+ const TL={cell:'Mobile',iphone:'Mobile',mobile:'Mobile',home:'Domicile',work:'Travail',fax:'Fax',main:'Principal',other:'Autre',pager:'Bip'};
+ const lab=ts=>ts.map(t=>TL[t]).filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join(' · ');
+ for(const l of lines){
+  const k=l.indexOf(':');if(k<0)continue;
+  const head=l.slice(0,k).split(';');let val=l.slice(k+1);
+  const name=head[0].replace(/^[^.]*\./,'').toUpperCase();
+  const params=head.slice(1).map(p=>p.toLowerCase());
+  const types=params.flatMap(p=>p.startsWith('type=')?p.slice(5).replace(/"/g,'').split(','):p.includes('=')?[]:[p]);
+  if(name==='BEGIN'){c={tels:[],emails:[],adrs:[],urls:[]};continue}
+  if(name==='END'){if(c)out.push(c);c=null;continue}
+  if(!c)continue;
+  if(params.some(p=>p.includes('quoted-printable'))){const cs=(params.find(p=>p.startsWith('charset='))||'').slice(8);val=qpDecode(val,cs)}
+  switch(name){
+   case 'FN':c.fn=unesc(val);break;
+   case 'N':{const [fam,giv,mid,pre,suf]=splitSemi(val);c.n=[pre,giv,mid,fam,suf].filter(Boolean).join(' ');break}
+   case 'ORG':c.org=splitSemi(val).filter(Boolean).join(' · ');break;
+   case 'TITLE':c.title=unesc(val);break;
+   case 'TEL':c.tels.push({v:unesc(val).replace(/^tel:/i,''),t:lab(types)});break;
+   case 'EMAIL':c.emails.push({v:unesc(val),t:lab(types)});break;
+   case 'ADR':{const p=splitSemi(val);const a=[p[0],p[1],p[2],[p[5],p[3]].filter(Boolean).join(' '),p[4],p[6]].filter(Boolean).join('\n');if(a)c.adrs.push({v:a,t:lab(types)});break}
+   case 'URL':c.urls.push(unesc(val));break;
+   case 'NOTE':c.note=unesc(val);break;
+   case 'BDAY':c.bday=val;break;
+   case 'PHOTO':{const v=val.replace(/\s/g,'');if(/^data:image\//i.test(v))c.photo=v;else if(v.length>20&&!/^https?:/i.test(v)){const ty=(types.find(t=>/jpe?g|png|gif/.test(t))||'jpeg').replace('image/','');c.photo=`data:image/${ty};base64,${v}`}break}
+  }
+ }
+ return out;
+}
+function fmtBday(b){const m=String(b).replace(/-/g,'').match(/^(\d{4}|--)?(\d{2})(\d{2})/);if(!m)return b;return [m[3],m[2],m[1]&&m[1]!=='--'?m[1]:''].filter(Boolean).join('/')}
+function vHTML(list){
+ return list.map(c=>{
+  const name=c.fn||c.n||c.org||'Sans nom';
+  const ini=name.split(/\s+/).map(w=>w[0]).filter(Boolean).slice(0,2).join('').toUpperCase();
+  const row=(dt,dd)=>`<dt>${esc(dt)}</dt><dd>${dd}</dd>`;
+  const f=[
+   ...c.tels.map(t=>row(t.t||'Téléphone',`<a href="tel:${esc(t.v.replace(/[^\d+]/g,''))}">${esc(t.v)}</a>`)),
+   ...c.emails.map(e=>row(e.t?'E-mail '+e.t.toLowerCase():'E-mail',`<a href="mailto:${esc(e.v)}">${esc(e.v)}</a>`)),
+   ...c.adrs.map(a=>row(a.t?'Adresse '+a.t.toLowerCase():'Adresse',`<a href="https://maps.apple.com/?q=${encodeURIComponent(a.v.replace(/\n/g,', '))}" target="_blank" rel="noopener">${esc(a.v)}</a>`)),
+   ...c.urls.map(u=>row('Site web',`<a href="${/^https?:/i.test(u)?esc(u):'https://'+esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`)),
+   c.bday?row('Anniversaire',esc(fmtBday(c.bday))):'',
+   c.note?row('Note',esc(c.note)):''
+  ].join('');
+  return`<div class="vcard" data-s="${esc([name,c.org,c.title,...c.tels.map(t=>t.v),...c.emails.map(e=>e.v)].join(' ').toLowerCase())}">
+   <div class="av">${c.photo?`<img src="${esc(c.photo)}" alt="">`:esc(ini)}</div>
+   <div class="vn">${esc(name)}</div>
+   <div class="vo">${esc([c.title,c.org].filter(Boolean).join(' — '))}</div>
+   ${f?`<dl class="vf">${f}</dl>`:''}</div>`}).join('');
+}
+async function renderVcf(vc,b,it){
+ const list=parseVcf(await b.text());
+ if(!list.length){vc.innerHTML='<p class="empty">Aucun contact lisible dans ce fichier.</p>';return}
+ vc.innerHTML=`<div class="vlist">${list.length>3?`<input class="vsearch" type="search" placeholder="Rechercher parmi ${list.length} contacts…">`:''}
+  ${vHTML(list)}
+  <div class="row" style="justify-content:center"><button class="btn ghost" id="vadd">${ic('user')}Ajouter à mes Contacts</button></div></div>`;
+ const s=vc.querySelector('.vsearch');
+ if(s)s.oninput=()=>{const q=s.value.trim().toLowerCase();vc.querySelectorAll('.vcard').forEach(e=>e.style.display=!q||e.dataset.s.includes(q)?'':'none')};
+ vc.querySelector('#vadd').onclick=()=>openBlob(new Blob([b],{type:'text/vcard'}));
 }
 
 /* ---------- visionneuse ---------- */
@@ -393,6 +482,7 @@ async function openViewer(it,focus){
  const b=await getBlob(it.id);
  if(!b){vc.innerHTML='<p class="empty">Fichier introuvable.</p>';return}
  if(it.docType==='image'){const img=new Image();img.src=URL.createObjectURL(b);vc.append(img);return}
+ if(isV(it))return renderVcf(vc,b,it);
  if(isPdf){
   const st=document.createElement('p');st.className='muted';st.textContent='Chargement…';vc.append(st);
   try{await pdfRender(b,Math.min(2,(window.devicePixelRatio||1)*1.1),(c,p,n)=>{st.textContent=`Page ${p} / ${n}`;vc.insertBefore(c,st)});st.remove()}
@@ -424,6 +514,7 @@ async function printDoc(it){
   else{
    const b=await getBlob(it.id);if(!b)return toast('Fichier introuvable');
    if(it.docType==='image'){const img=new Image();img.src=URL.createObjectURL(b);await img.decode();box.append(img)}
+   else if(isV(it)){box.innerHTML=`<h1>${esc(it.name)}</h1><div class="vlist">${vHTML(parseVcf(await b.text()))}</div>`;await Promise.all([...box.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})))}
    else if(it.docType==='pdf'||it.docType==='scan'){toast('Préparation de l\'impression…',60000);
     await pdfRender(b,2,c=>{const img=new Image();img.src=c.toDataURL('image/jpeg',.9);box.append(img)});
     await Promise.all([...box.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));}
